@@ -109,6 +109,16 @@ Detalhes:
 - As rotas de gerenciamento (`/api/tokens`) exigem login na plataforma e não são expostas como ferramentas MCP.
 - Os nomes das ferramentas seguem o padrão `<grupo>_<função>` (ex.: `cards_get_cards`).
 
+## Testes do backend
+
+```powershell
+cd backend
+pip install -r requirements-dev.txt
+pytest
+```
+
+Os testes atuais cobrem a consolidação dos gastos do mês (`services/monthly_spending.py`) e rodam sem credenciais do Firebase.
+
 ## Deploy no Render
 
 - **Backend (Web Service):** diretório raiz `backend`, build `pip install -r requirements.txt`, start `uvicorn main:app --host 0.0.0.0 --port $PORT`. Defina `FIREBASE_CREDENTIALS_JSON` e `ALLOWED_ORIGINS` com a URL do frontend. O endpoint `/health` serve para health check.
