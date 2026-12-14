@@ -1,13 +1,15 @@
 import uuid
 import calendar
 from datetime import datetime
-from fastapi import APIRouter, Depends, HTTPException, Request
+from typing import Annotated, Optional
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from middleware.auth import verificar_token
 from services.firestore import (
     get_all_documents, get_document, create_document, update_document, delete_document,
     query_documents, batch_update_documents, batch_delete_documents
 )
 from .schemas import ExpenseCreate, ExpenseUpdate
+from .params import AccountIdQuery, MonthQuery, ScopeQuery
 
 router = APIRouter(
     prefix="/expenses",
@@ -18,7 +20,15 @@ router = APIRouter(
 COLLECTION_NAME = "expenses"
 
 @router.get("/")
-def get_expenses(request: Request, month: str = None, account_id: str = None, type: str = None):
+def get_expenses(
+    request: Request,
+    month: MonthQuery = None,
+    account_id: AccountIdQuery = None,
+    type: Annotated[Optional[str], Query(description='Tipo da despesa: "fixa" ou "variavel".')] = None,
+):
+    """Lista as despesas cadastradas, da mais recente para a mais antiga. Não inclui compras de cartão de crédito: para o total do mês com cartões, use reports_get_monthly_spending.
+    Cada despesa tem type ("fixa" ou "variavel") e status ("pendente" = a pagar, "realizado" = pago). Todos os filtros são opcionais.
+    """
     user_id = request.state.user_id
 
     filters = []
@@ -40,6 +50,10 @@ def get_expenses(request: Request, month: str = None, account_id: str = None, ty
 
 @router.post("/")
 def create_expense(expense: ExpenseCreate, request: Request):
+    """Cria uma despesa. Campos obrigatórios: description, amount, category, accountId, type, date e month (YYYY-MM).
+    type="fixa" cria uma série recorrente: uma despesa por mês, a partir de date, por recurringMonths meses (padrão 12), todas com status "pendente".
+    type="variavel" cria um único lançamento, com status "realizado" se não for informado outro.
+    """
     user_id = request.state.user_id
     data = expense.model_dump()
     
@@ -87,7 +101,7 @@ def create_expense(expense: ExpenseCreate, request: Request):
 
 @router.patch("/{expense_id}/toggle-status")
 def toggle_expense_status(expense_id: str, request: Request):
-    """Alterna o status entre 'pendente' e 'realizado'."""
+    """Alterna o status de uma despesa entre "pendente" (a pagar) e "realizado" (pago). Use para marcar como paga ou desfazer."""
     user_id = request.state.user_id
     expense = get_document(user_id, COLLECTION_NAME, expense_id)
     if not expense:
@@ -99,6 +113,7 @@ def toggle_expense_status(expense_id: str, request: Request):
 
 @router.get("/{expense_id}")
 def get_expense(expense_id: str, request: Request):
+    """Busca uma despesa pelo ID."""
     user_id = request.state.user_id
     expense = get_document(user_id, COLLECTION_NAME, expense_id)
     if not expense:
@@ -106,9 +121,10 @@ def get_expense(expense_id: str, request: Request):
     return expense
 
 @router.put("/{expense_id}")
-def update_expense(expense_id: str, expense: ExpenseUpdate, request: Request, scope: str = "single"):
-    """
-    scope: "single" | "future"
+def update_expense(expense_id: str, expense: ExpenseUpdate, request: Request, scope: ScopeQuery = "single"):
+    """Atualiza somente os campos informados de uma despesa.
+    scope="single" altera apenas este lançamento; scope="future" altera este e os próximos da mesma série fixa (sem mudar date e month de cada um).
+    O type de uma despesa recorrente não pode ser alterado.
     """
     user_id = request.state.user_id
     current_expense = get_document(user_id, COLLECTION_NAME, expense_id)
@@ -148,9 +164,9 @@ def update_expense(expense_id: str, expense: ExpenseUpdate, request: Request, sc
         return {"message": "Despesa atualizada com sucesso"}
 
 @router.delete("/{expense_id}")
-def delete_expense(expense_id: str, request: Request, scope: str = "single"):
-    """
-    scope: "single" | "future"
+def delete_expense(expense_id: str, request: Request, scope: ScopeQuery = "single"):
+    """Exclui uma despesa. Ação irreversível.
+    scope="single" exclui só este lançamento; scope="future" exclui este e os próximos da mesma série fixa.
     """
     user_id = request.state.user_id
     current_expense = get_document(user_id, COLLECTION_NAME, expense_id)
@@ -176,9 +192,13 @@ def delete_expense(expense_id: str, request: Request, scope: str = "single"):
 
 
 @router.post("/{expense_id}/renew")
-def renew_expense_series(expense_id: str, request: Request, months: int = 12):
-    """
-    Renova uma série de despesa fixa criando mais N meses a partir do mês seguinte ao último.
+def renew_expense_series(
+    expense_id: str,
+    request: Request,
+    months: Annotated[int, Query(description="Quantos meses acrescentar à série (padrão 12).")] = 12,
+):
+    """Renova uma série de despesa fixa, criando mais N meses (padrão 12) a partir do mês seguinte ao da despesa informada, todos com status "pendente".
+    Informe o ID da última ocorrência da série. Falha se a despesa não for recorrente.
     """
     user_id = request.state.user_id
     expense = get_document(user_id, COLLECTION_NAME, expense_id)

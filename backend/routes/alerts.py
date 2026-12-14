@@ -11,6 +11,9 @@ router = APIRouter(
 
 @router.get("/")
 def get_active_alerts(request: Request):
+    """Alertas ativos de hoje: fatura de cartão que fecha hoje ou vence hoje/amanhã (se não paga), cartão com 80% ou mais do limite usado no mês,
+    despesas do mês acima de 90% ou 100% da receita, e despesas pendentes que vencem hoje ou amanhã. Cada alerta tem type, severity ("info", "warning" ou "danger") e message.
+    """
     user_id = request.state.user_id
     today = datetime.now()
     month_str = today.strftime("%Y-%m")

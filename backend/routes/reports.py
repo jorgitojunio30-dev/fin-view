@@ -1,6 +1,9 @@
-from fastapi import APIRouter, Depends, Request
+from typing import Annotated
+from fastapi import APIRouter, Depends, Query, Request
 from middleware.auth import verificar_token
-from services.firestore import query_documents
+from services.firestore import get_all_documents, query_documents
+from services.monthly_spending import consolidar_gastos_mes
+from .params import MonthQuery, StrictMonthQuery
 from datetime import datetime, timedelta
 import calendar
 
@@ -11,7 +14,11 @@ router = APIRouter(
 )
 
 @router.get("/evolution")
-def get_monthly_evolution(request: Request, months: int = 6):
+def get_monthly_evolution(
+    request: Request,
+    months: Annotated[int, Query(description="Quantidade de meses, terminando no mês atual (padrão 6).")] = 6,
+):
+    """Receitas, despesas e saldo (receitas - despesas) de cada um dos últimos N meses. As despesas não incluem compras de cartão."""
     user_id = request.state.user_id
     
     # Calculate last N months
@@ -44,7 +51,8 @@ def get_monthly_evolution(request: Request, months: int = 6):
     return result
 
 @router.get("/categories")
-def get_category_distribution(request: Request, month: str = None):
+def get_category_distribution(request: Request, month: MonthQuery = None):
+    """Despesas do mês agrupadas por categoria, da maior para a menor. Não inclui compras de cartão; para isso use reports_get_monthly_spending (campo byCategory)."""
     user_id = request.state.user_id
     if not month:
         month = datetime.now().strftime("%Y-%m")
@@ -63,7 +71,8 @@ def get_category_distribution(request: Request, month: str = None):
     return result
 
 @router.get("/invoice-growth")
-def get_invoice_growth(request: Request, month: str = None):
+def get_invoice_growth(request: Request, month: MonthQuery = None):
+    """Evolução acumulada, dia a dia, das compras de cartão que caem na fatura do mês. Cada ponto traz a data e o total acumulado até ela."""
     user_id = request.state.user_id
     if not month:
         month = datetime.now().strftime("%Y-%m")
@@ -101,3 +110,24 @@ def get_invoice_growth(request: Request, month: str = None):
         })
         
     return result
+
+
+@router.get("/monthly-spending")
+def get_monthly_spending(request: Request, month: StrictMonthQuery = None):
+    """
+    Gastos completos de um mês: despesas + compras de cartão de crédito, em uma única consulta. Use esta ferramenta quando pedirem "os gastos do mês".
+    Retorna totalSpending (despesas + cartões); expenses (total, realized = pagas, pending = a pagar, fixed, variable, byCategory e a lista items);
+    cards (total e, para cada cartão, o total do mês, o limite usado, a lista de compras e a situação da fatura: "aberta", "fechada", "paga" ou "nao_registrada" quando ainda não existe fatura); e byCategory (despesas + cartões).
+    A fatura não entra no total, pois é só o pagamento das compras do cartão já somadas.
+    """
+    user_id = request.state.user_id
+    if not month:
+        month = datetime.now().strftime("%Y-%m")
+
+    filters = [('month', '==', month)]
+    expenses = query_documents(user_id, "expenses", filters)
+    purchases = query_documents(user_id, "cardPurchases", filters)
+    invoices = query_documents(user_id, "invoices", filters)
+    cards = get_all_documents(user_id, "cards")
+
+    return consolidar_gastos_mes(month, expenses, purchases, cards, invoices)

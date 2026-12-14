@@ -1,4 +1,5 @@
-from fastapi import APIRouter, Depends, HTTPException, Request
+from typing import Annotated, Optional
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from middleware.auth import verificar_token
 from services.firestore import get_all_documents, get_document, create_document, update_document, delete_document
 from .schemas import CategoryCreate, CategoryUpdate
@@ -41,7 +42,11 @@ def seed_categorias_padrao(user_id: str):
 
 
 @router.get("/")
-def get_categories(request: Request, type: str = None):
+def get_categories(
+    request: Request,
+    type: Annotated[Optional[str], Query(description='Filtra pelo tipo: "receita" ou "despesa".')] = None,
+):
+    """Lista as categorias de receitas e despesas. No primeiro acesso do usuário cria as categorias padrão. Filtro opcional por type ("receita" ou "despesa")."""
     user_id = request.state.user_id
 
     # Seed automático no primeiro acesso
@@ -57,6 +62,7 @@ def get_categories(request: Request, type: str = None):
 
 @router.post("/")
 def create_category(category: CategoryCreate, request: Request):
+    """Cria uma categoria. Campos: name e type ("receita" ou "despesa") obrigatórios; color (hexadecimal, ex.: #3b82f6) opcional."""
     user_id = request.state.user_id
     data = category.model_dump()
     doc_id = create_document(user_id, COLLECTION_NAME, data)
@@ -65,6 +71,7 @@ def create_category(category: CategoryCreate, request: Request):
 
 @router.put("/{category_id}")
 def update_category(category_id: str, category: CategoryUpdate, request: Request):
+    """Atualiza somente os campos informados de uma categoria."""
     user_id = request.state.user_id
     update_data = {k: v for k, v in category.model_dump().items() if v is not None}
     success = update_document(user_id, COLLECTION_NAME, category_id, update_data)
@@ -75,6 +82,7 @@ def update_category(category_id: str, category: CategoryUpdate, request: Request
 
 @router.delete("/{category_id}")
 def delete_category(category_id: str, request: Request):
+    """Exclui uma categoria. Ação irreversível; lançamentos que já usam o nome dela não são alterados."""
     user_id = request.state.user_id
     success = delete_document(user_id, COLLECTION_NAME, category_id)
     if not success:

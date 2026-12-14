@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, Request
 from middleware.auth import verificar_token
 from services.firestore import query_documents
 from datetime import datetime
+from .params import AccountIdQuery, MonthQuery
 
 router = APIRouter(
     prefix="/dashboard",
@@ -10,7 +11,11 @@ router = APIRouter(
 )
 
 @router.get("/summary")
-def get_dashboard_summary(request: Request, month: str = None, account_id: str = None):
+def get_dashboard_summary(request: Request, month: MonthQuery = None, account_id: AccountIdQuery = None):
+    """Resumo do mês usado na tela inicial. Para o detalhamento completo dos gastos (despesas + cartões), prefira reports_get_monthly_spending.
+    Campos: totalRevenues (receitas), totalExpenses (despesas SEM cartão), totalCardPurchases (parcelas de cartão do mês),
+    totalOpenInvoices (soma das faturas registradas do mês, inclusive as já pagas), balance (receitas - despesas - faturas) e categorySummary (despesas por categoria, sem cartão).
+    """
     user_id = request.state.user_id
     if not month:
         month = datetime.now().strftime("%Y-%m")

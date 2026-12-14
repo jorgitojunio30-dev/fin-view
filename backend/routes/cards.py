@@ -1,13 +1,14 @@
 import uuid
 import calendar
 from datetime import datetime
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Path, Request
 from middleware.auth import verificar_token
 from services.firestore import (
     get_all_documents, get_document, create_document, update_document, delete_document,
     query_documents, batch_delete_documents
 )
 from .schemas import CardCreate, CardUpdate, PurchaseCreate
+from .params import CardIdQuery
 
 router = APIRouter(
     prefix="/cards",
@@ -20,11 +21,13 @@ PURCHASES_COLLECTION = "cardPurchases"
 
 @router.get("/")
 def get_cards(request: Request):
+    """Lista os cartões de crédito: nome, últimos dígitos, limite, dia de fechamento (closingDay) e dia de vencimento (dueDay). O campo id é o cardId usado nas compras e faturas."""
     user_id = request.state.user_id
     return get_all_documents(user_id, CARDS_COLLECTION)
 
 @router.post("/")
 def create_card(card: CardCreate, request: Request):
+    """Cadastra um cartão. Campos obrigatórios: name, lastDigits, limit, closingDay (1 a 31) e dueDay (1 a 31)."""
     user_id = request.state.user_id
     data = card.model_dump()
     doc_id = create_document(user_id, CARDS_COLLECTION, data)
@@ -32,6 +35,7 @@ def create_card(card: CardCreate, request: Request):
 
 @router.put("/{card_id}")
 def update_card(card_id: str, card: CardUpdate, request: Request):
+    """Atualiza somente os campos informados de um cartão."""
     user_id = request.state.user_id
     update_data = {k: v for k, v in card.model_dump().items() if v is not None}
     success = update_document(user_id, CARDS_COLLECTION, card_id, update_data)
@@ -41,6 +45,7 @@ def update_card(card_id: str, card: CardUpdate, request: Request):
 
 @router.delete("/{card_id}")
 def delete_card(card_id: str, request: Request):
+    """Exclui o cartão e TODAS as compras dele. Ação irreversível."""
     user_id = request.state.user_id
     success = delete_document(user_id, CARDS_COLLECTION, card_id)
     if not success:
@@ -52,6 +57,9 @@ def delete_card(card_id: str, request: Request):
 # Purchases
 @router.post("/purchases")
 def create_purchase(purchase: PurchaseCreate, request: Request):
+    """Registra uma compra no cartão. Campos obrigatórios: cardId, description, category, totalAmount, installments (1 = à vista), date (data da compra) e month (YYYY-MM, mês da fatura da primeira parcela).
+    Cria uma parcela por mês a partir de month; totalAmount é dividido por installments e a última parcela absorve o arredondamento.
+    """
     user_id = request.state.user_id
     data = purchase.model_dump()
     
@@ -97,7 +105,14 @@ def create_purchase(purchase: PurchaseCreate, request: Request):
     return {"id": first_doc_id, "message": "Compra parcelada com sucesso"}
 
 @router.get("/purchases/{month}")
-def get_purchases_by_month(month: str, request: Request, card_id: str = None):
+def get_purchases_by_month(
+    request: Request,
+    month: str = Path(description="Mês da fatura no formato YYYY-MM (ex.: 2026-12)."),
+    card_id: CardIdQuery = None,
+):
+    """Lista as parcelas de compras de cartão que caem na fatura do mês informado (YYYY-MM), de todos os cartões ou de um só (card_id).
+    Em cada item, amount é o valor da parcela do mês e totalAmount é o valor total da compra; currentInstallment e installments indicam a parcela (ex.: 7 de 12).
+    """
     user_id = request.state.user_id
     filters = [('month', '==', month)]
     if card_id:
@@ -107,7 +122,7 @@ def get_purchases_by_month(month: str, request: Request, card_id: str = None):
 
 @router.put("/purchases/{purchase_id}")
 def update_purchase(purchase_id: str, request: Request, data: dict):
-    """Atualiza os campos de uma parcela individual."""
+    """Atualiza uma parcela individual. Campos aceitos: description, amount, category, date, currentInstallment e installments. Os demais são ignorados."""
     user_id = request.state.user_id
     current = get_document(user_id, PURCHASES_COLLECTION, purchase_id)
     if not current:
@@ -123,6 +138,7 @@ def update_purchase(purchase_id: str, request: Request, data: dict):
 
 @router.delete("/purchases/{purchase_id}")
 def delete_purchase(purchase_id: str, request: Request):
+    """Exclui uma parcela individual de compra de cartão (não as demais parcelas da mesma compra). Ação irreversível."""
     user_id = request.state.user_id
     success = delete_document(user_id, PURCHASES_COLLECTION, purchase_id)
     if not success:

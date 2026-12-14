@@ -4,6 +4,7 @@ from services.firestore import (
     get_all_documents, get_document, create_document, update_document, query_documents
 )
 from .schemas import InvoiceUpdate, InvoicePayRequest
+from .params import CardIdQuery, MonthQuery
 from datetime import datetime
 
 router = APIRouter(
@@ -15,7 +16,10 @@ router = APIRouter(
 COLLECTION_NAME = "invoices"
 
 @router.get("/")
-def get_invoices(request: Request, card_id: str = None, month: str = None):
+def get_invoices(request: Request, card_id: CardIdQuery = None, month: MonthQuery = None):
+    """Lista as faturas registradas, com filtros opcionais por cartão e mês (YYYY-MM). O status é "aberta" (ou vazio), "fechada" (total fixado, aguardando pagamento) ou "paga".
+    Um cartão pode não ter fatura registrada em um mês mesmo com compras: nesse caso consulte cards_get_purchases_by_month.
+    """
     user_id = request.state.user_id
     filters = []
     if card_id:
@@ -30,6 +34,9 @@ def get_invoices(request: Request, card_id: str = None, month: str = None):
 
 @router.post("/")
 def create_or_update_invoice(request: Request, data: InvoiceUpdate):
+    """Cria ou atualiza a fatura de um cartão em um mês. cardId e month (YYYY-MM) são obrigatórios; se já existir fatura desse cartão nesse mês, ela é atualizada.
+    Para FECHAR a fatura, envie status="fechada", totalAmount (soma das parcelas do mês do cartão, de cards_get_purchases_by_month) e dueDate (dia de vencimento do cartão naquele mês). Esta rota não calcula o total sozinha nem bloqueia novas compras.
+    """
     user_id = request.state.user_id
     payload = {k: v for k, v in data.model_dump().items() if v is not None}
     card_id = payload.get('cardId')
@@ -54,9 +61,8 @@ def create_or_update_invoice(request: Request, data: InvoiceUpdate):
 
 @router.put("/{invoice_id}/pay")
 def pay_invoice(invoice_id: str, request: Request, data: InvoicePayRequest):
-    """
-    Marca a fatura como paga. Não cria despesa pois as compras do cartão
-    já são contabilizadas separadamente no saldo.
+    """Marca a fatura como paga (status "paga"), informando a carteira (accountId) usada. Opcionalmente paidAt e amount (padrão: o totalAmount da fatura).
+    Não cria despesa, porque as compras do cartão já são contabilizadas separadamente. Falha se a fatura já estiver paga.
     """
     user_id = request.state.user_id
     invoice = get_document(user_id, COLLECTION_NAME, invoice_id)

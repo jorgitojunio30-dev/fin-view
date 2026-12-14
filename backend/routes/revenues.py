@@ -8,6 +8,7 @@ from services.firestore import (
     query_documents, batch_update_documents, batch_delete_documents
 )
 from .schemas import RevenueCreate, RevenueUpdate
+from .params import AccountIdQuery, MonthQuery, ScopeQuery
 
 router = APIRouter(
     prefix="/revenues",
@@ -19,7 +20,10 @@ COLLECTION_NAME = "revenues"
 FIXED_REVENUE_MONTHS = 120  # 10 anos — receita fixa sem série definida
 
 @router.get("/")
-def get_revenues(request: Request, month: str = None, account_id: str = None):
+def get_revenues(request: Request, month: MonthQuery = None, account_id: AccountIdQuery = None):
+    """Lista as receitas cadastradas, da mais recente para a mais antiga. Filtros opcionais por mês e carteira.
+    Cada receita tem status "pendente" (a receber) ou "realizado" (recebida).
+    """
     user_id = request.state.user_id
 
     filters = []
@@ -38,6 +42,10 @@ def get_revenues(request: Request, month: str = None, account_id: str = None):
 
 @router.post("/")
 def create_revenue(revenue: RevenueCreate, request: Request):
+    """Cria uma receita. Campos obrigatórios: description, amount, category, accountId, date e month (YYYY-MM).
+    Com isFixed=true cria uma série mensal a partir de date, por recurringMonths meses (padrão 120), todas com status "pendente".
+    Com isFixed=false cria um único lançamento, com status "realizado" se não for informado outro.
+    """
     user_id = request.state.user_id
     data = revenue.model_dump()
 
@@ -81,7 +89,7 @@ def create_revenue(revenue: RevenueCreate, request: Request):
 
 @router.patch("/{revenue_id}/toggle-status")
 def toggle_revenue_status(revenue_id: str, request: Request):
-    """Alterna o status entre 'pendente' e 'realizado'."""
+    """Alterna o status de uma receita entre "pendente" (a receber) e "realizado" (recebida)."""
     user_id = request.state.user_id
     revenue = get_document(user_id, COLLECTION_NAME, revenue_id)
     if not revenue:
@@ -93,6 +101,7 @@ def toggle_revenue_status(revenue_id: str, request: Request):
 
 @router.get("/{revenue_id}")
 def get_revenue(revenue_id: str, request: Request):
+    """Busca uma receita pelo ID."""
     user_id = request.state.user_id
     revenue = get_document(user_id, COLLECTION_NAME, revenue_id)
     if not revenue:
@@ -100,9 +109,9 @@ def get_revenue(revenue_id: str, request: Request):
     return revenue
 
 @router.put("/{revenue_id}")
-def update_revenue(revenue_id: str, revenue: RevenueUpdate, request: Request, scope: str = "single"):
-    """
-    scope: "single" | "future"
+def update_revenue(revenue_id: str, revenue: RevenueUpdate, request: Request, scope: ScopeQuery = "single"):
+    """Atualiza somente os campos informados de uma receita.
+    scope="single" altera apenas este lançamento; scope="future" altera este e os próximos da mesma série fixa (sem mudar date e month de cada um).
     """
     user_id = request.state.user_id
     current_revenue = get_document(user_id, COLLECTION_NAME, revenue_id)
@@ -140,9 +149,9 @@ def update_revenue(revenue_id: str, revenue: RevenueUpdate, request: Request, sc
         return {"message": "Receita atualizada com sucesso"}
 
 @router.delete("/{revenue_id}")
-def delete_revenue(revenue_id: str, request: Request, scope: str = "single"):
-    """
-    scope: "single" | "future"
+def delete_revenue(revenue_id: str, request: Request, scope: ScopeQuery = "single"):
+    """Exclui uma receita. Ação irreversível.
+    scope="single" exclui só este lançamento; scope="future" exclui este e os próximos da mesma série fixa.
     """
     user_id = request.state.user_id
     current_revenue = get_document(user_id, COLLECTION_NAME, revenue_id)
