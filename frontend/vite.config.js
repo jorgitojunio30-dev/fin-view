@@ -11,6 +11,11 @@ export default defineConfig({
       '/api': {
         target: 'http://localhost:8000',
         changeOrigin: true,
+      },
+      // Servidor MCP (mesmo backend)
+      '/mcp': {
+        target: 'http://localhost:8000',
+        changeOrigin: true,
       }
     }
   }

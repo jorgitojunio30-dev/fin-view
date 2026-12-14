@@ -3,6 +3,7 @@ import { useAuth } from '../hooks/useAuth';
 import Card from '../components/UI/Card';
 import Button from '../components/UI/Button';
 import Input from '../components/UI/Input';
+import McpTokens from '../components/Settings/McpTokens';
 import './Settings.css';
 
 export default function Settings() {
@@ -67,6 +68,8 @@ export default function Settings() {
         </p>
         <Button onClick={handleRecuperarSenha} variante="secundario">Redefinir Senha</Button>
       </Card>
+
+      <McpTokens />
 
       <Card className="settings-card" style={{ marginTop: '20px', borderColor: 'var(--cor-erro)' }}>
         <h3 style={{ color: 'var(--cor-erro)' }}>Zona de Perigo</h3>

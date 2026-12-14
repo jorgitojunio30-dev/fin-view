@@ -26,3 +26,66 @@
   font-size: var(--fonte-tamanho-lg);
   font-weight: 600;
 }
+
+/* Acesso via MCP */
+.mcp-texto {
+  font-size: 14px;
+  color: var(--cor-texto-secundario);
+  margin-bottom: 12px;
+}
+
+.mcp-subtitulo {
+  margin: 20px 0 8px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.mcp-form {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--espacamento-sm);
+  flex-wrap: wrap;
+}
+
+.mcp-form .campo-grupo { flex: 1; min-width: 200px; margin-bottom: 0; }
+
+.mcp-novo-token {
+  margin-top: 16px;
+  padding: 12px;
+  border: 1px solid var(--cor-alerta);
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mcp-codigo {
+  display: block;
+  padding: 10px;
+  background: var(--cor-fundo-input);
+  border-radius: 6px;
+  font-family: monospace;
+  font-size: 13px;
+  word-break: break-all;
+  white-space: pre-wrap;
+}
+
+.mcp-config { overflow-x: auto; margin: 0; }
+
+.mcp-acoes { display: flex; gap: 8px; flex-wrap: wrap; }
+
+.mcp-lista { list-style: none; padding: 0; margin: 0; }
+
+.mcp-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--cor-borda);
+}
+
+.mcp-item:last-child { border-bottom: none; }
+
+.mcp-item-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.mcp-item-info span { font-size: 13px; color: var(--cor-texto-secundario); }
