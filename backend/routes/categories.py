@@ -58,7 +58,7 @@ def get_categories(request: Request, type: str = None):
 @router.post("/")
 def create_category(category: CategoryCreate, request: Request):
     user_id = request.state.user_id
-    data = category.dict()
+    data = category.model_dump()
     doc_id = create_document(user_id, COLLECTION_NAME, data)
     return {"id": doc_id, **data}
 
@@ -66,7 +66,7 @@ def create_category(category: CategoryCreate, request: Request):
 @router.put("/{category_id}")
 def update_category(category_id: str, category: CategoryUpdate, request: Request):
     user_id = request.state.user_id
-    update_data = {k: v for k, v in category.dict().items() if v is not None}
+    update_data = {k: v for k, v in category.model_dump().items() if v is not None}
     success = update_document(user_id, COLLECTION_NAME, category_id, update_data)
     if not success:
         raise HTTPException(status_code=404, detail="Categoria não encontrada")

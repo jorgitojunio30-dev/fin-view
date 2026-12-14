@@ -20,7 +20,7 @@ def get_accounts(request: Request):
 @router.post("/")
 def create_account(account: AccountCreate, request: Request):
     user_id = request.state.user_id
-    data = account.dict()
+    data = account.model_dump()
     doc_id = create_document(user_id, COLLECTION_NAME, data)
     return {"id": doc_id, **data}
 
@@ -35,7 +35,7 @@ def get_account(account_id: str, request: Request):
 @router.put("/{account_id}")
 def update_account(account_id: str, account: AccountUpdate, request: Request):
     user_id = request.state.user_id
-    update_data = {k: v for k, v in account.dict().items() if v is not None}
+    update_data = {k: v for k, v in account.model_dump().items() if v is not None}
     success = update_document(user_id, COLLECTION_NAME, account_id, update_data)
     if not success:
         raise HTTPException(status_code=404, detail="Conta não encontrada")

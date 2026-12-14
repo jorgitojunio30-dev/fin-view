@@ -39,7 +39,7 @@ def get_revenues(request: Request, month: str = None, account_id: str = None):
 @router.post("/")
 def create_revenue(revenue: RevenueCreate, request: Request):
     user_id = request.state.user_id
-    data = revenue.dict()
+    data = revenue.model_dump()
 
     if isinstance(data['date'], datetime):
         base_date = data['date']
@@ -109,7 +109,7 @@ def update_revenue(revenue_id: str, revenue: RevenueUpdate, request: Request, sc
     if not current_revenue:
         raise HTTPException(status_code=404, detail="Receita não encontrada")
 
-    update_data = {k: v for k, v in revenue.dict().items() if v is not None}
+    update_data = {k: v for k, v in revenue.model_dump().items() if v is not None}
 
     if 'date' in update_data and update_data['date'] is not None:
         update_data['date'] = update_data['date'].isoformat()

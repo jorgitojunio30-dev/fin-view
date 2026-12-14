@@ -41,7 +41,7 @@ def get_expenses(request: Request, month: str = None, account_id: str = None, ty
 @router.post("/")
 def create_expense(expense: ExpenseCreate, request: Request):
     user_id = request.state.user_id
-    data = expense.dict()
+    data = expense.model_dump()
     
     # Convert datetime to ISO string for Firebase storage
     if isinstance(data['date'], datetime):
@@ -115,7 +115,7 @@ def update_expense(expense_id: str, expense: ExpenseUpdate, request: Request, sc
     if not current_expense:
         raise HTTPException(status_code=404, detail="Despesa não encontrada")
 
-    update_data = {k: v for k, v in expense.dict().items() if v is not None}
+    update_data = {k: v for k, v in expense.model_dump().items() if v is not None}
     
     if 'date' in update_data and update_data['date'] is not None:
         update_data['date'] = update_data['date'].isoformat()

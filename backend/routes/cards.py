@@ -26,14 +26,14 @@ def get_cards(request: Request):
 @router.post("/")
 def create_card(card: CardCreate, request: Request):
     user_id = request.state.user_id
-    data = card.dict()
+    data = card.model_dump()
     doc_id = create_document(user_id, CARDS_COLLECTION, data)
     return {"id": doc_id, **data}
 
 @router.put("/{card_id}")
 def update_card(card_id: str, card: CardUpdate, request: Request):
     user_id = request.state.user_id
-    update_data = {k: v for k, v in card.dict().items() if v is not None}
+    update_data = {k: v for k, v in card.model_dump().items() if v is not None}
     success = update_document(user_id, CARDS_COLLECTION, card_id, update_data)
     if not success:
         raise HTTPException(status_code=404, detail="Cartão não encontrado")
@@ -53,7 +53,7 @@ def delete_card(card_id: str, request: Request):
 @router.post("/purchases")
 def create_purchase(purchase: PurchaseCreate, request: Request):
     user_id = request.state.user_id
-    data = purchase.dict()
+    data = purchase.model_dump()
     
     card = get_document(user_id, CARDS_COLLECTION, data['cardId'])
     if not card:

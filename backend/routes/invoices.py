@@ -31,7 +31,7 @@ def get_invoices(request: Request, card_id: str = None, month: str = None):
 @router.post("/")
 def create_or_update_invoice(request: Request, data: InvoiceUpdate):
     user_id = request.state.user_id
-    payload = {k: v for k, v in data.dict().items() if v is not None}
+    payload = {k: v for k, v in data.model_dump().items() if v is not None}
     card_id = payload.get('cardId')
     month = payload.get('month')
     
