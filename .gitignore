@@ -1,0 +1,3 @@
+# Logs do Firebase Emulator
+*.log
+.firebase/

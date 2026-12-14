@@ -14,8 +14,22 @@ caminho_credenciais = os.getenv(
     os.path.join(os.path.dirname(__file__), "..", "firebase-credentials.json")
 )
 
+class _EmulatorCredential(credentials.Base):
+    """Credencial anônima: o emulador do Firebase não valida credenciais."""
+
+    def get_credential(self):
+        from google.auth.credentials import AnonymousCredentials
+        return AnonymousCredentials()
+
+
 if not firebase_admin._apps:
-    if firebase_json:
+    if os.getenv("FIRESTORE_EMULATOR_HOST"):
+        # Desenvolvimento local com o Firebase Emulator (ver README).
+        # Nunca defina FIRESTORE_EMULATOR_HOST em produção.
+        project_id = os.getenv("GCLOUD_PROJECT", "demo-finview")
+        firebase_admin.initialize_app(_EmulatorCredential(), {"projectId": project_id})
+        print(f"Firebase inicializado no EMULADOR (projeto {project_id})", flush=True)
+    elif firebase_json:
         try:
             # O Render às vezes escapa as aspas — tenta limpar antes de parsear
             firebase_json_clean = firebase_json.strip()
