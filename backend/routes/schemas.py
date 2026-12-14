@@ -1,4 +1,4 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from datetime import datetime
 from typing import Optional
 
@@ -123,3 +123,6 @@ class InvoicePayRequest(BaseModel):
     accountId: str
     paidAt: Optional[str] = None
     amount: Optional[float] = None
+
+class ApiTokenCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=50)

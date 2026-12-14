@@ -1,6 +1,9 @@
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from fastapi.routing import APIRoute
+from fastapi_mcp import AuthConfig, FastApiMCP
+from middleware.auth import verificar_token
 from routes.accounts import router as accounts_router
 from routes.revenues import router as revenues_router
 from routes.expenses import router as expenses_router
@@ -10,13 +13,22 @@ from routes.invoices import router as invoices_router
 from routes.dashboard import router as dashboard_router
 from routes.reports import router as reports_router
 from routes.alerts import router as alerts_router
+from routes.api_tokens import router as api_tokens_router
 
 import os
+
+
+def gerar_operation_id(route: APIRoute) -> str:
+    # Vira o nome da ferramenta MCP (ex.: cards_get_cards).
+    tag = route.tags[0].lower() if route.tags else "api"
+    return f"{tag}_{route.name}"
+
 
 app = FastAPI(
     title="FinView API",
     description="API do Sistema de Gestão Financeira Familiar",
-    version="1.0.0"
+    version="1.0.0",
+    generate_unique_id_function=gerar_operation_id,
 )
 
 # CORS
@@ -77,3 +89,21 @@ app.include_router(invoices_router, prefix="/api")
 app.include_router(dashboard_router, prefix="/api")
 app.include_router(reports_router, prefix="/api")
 app.include_router(alerts_router, prefix="/api")
+app.include_router(api_tokens_router, prefix="/api")
+
+# Servidor MCP em /mcp: expõe as rotas de negócio como ferramentas.
+# Deve ser criado depois de registrar todas as rotas.
+# A autenticação aceita o token de acesso pessoal (Authorization: Bearer fv_...)
+# e o mesmo header é repassado às rotas, que isolam os dados por usuário.
+# A tag "Tokens" fica de fora de include_tags de propósito.
+mcp = FastApiMCP(
+    app,
+    name="FinView",
+    description="Gestão financeira: carteiras, receitas, despesas, cartões, faturas, relatórios e alertas.",
+    include_tags=[
+        "Accounts", "Revenues", "Expenses", "Categories",
+        "Cards", "Invoices", "Dashboard", "Reports", "Alerts",
+    ],
+    auth_config=AuthConfig(dependencies=[Depends(verificar_token)]),
+)
+mcp.mount_http()
